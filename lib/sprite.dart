@@ -10,7 +10,7 @@ const colors = [
   Color(0xff58969c),
   Color(0xffdb8651),
 ];
-const ink = Color(0xff473457);
+const ink = Color(0xff513b31);
 
 class Sprite extends StatefulWidget {
   final int id;

@@ -245,8 +245,8 @@ extension Study on Screen {
     ];
   }
 
-  Future<void> addTask() async {
-    final name = await ask('Task');
+  Future<void> addTask({String? subject, String kind = 'Task'}) async {
+    final name = await ask(kind);
     if (name == null || !mounted) return;
     final now = DateTime.now();
     final day = await showDatePicker(
@@ -274,6 +274,8 @@ extension Study on Screen {
     }
     r.tasks.add({
       'title': name,
+      'course': subject,
+      'kind': kind,
       'done': false,
       'due': deadline.millisecondsSinceEpoch,
     });
@@ -303,10 +305,14 @@ extension Study on Screen {
           contentPadding: EdgeInsets.zero,
           value: task['done'],
           title: Text(task['title']),
+          isThreeLine: task['course'] != null,
           subtitle: Text(
-            DateTime.fromMillisecondsSinceEpoch(
-              task['due'],
-            ).toString().substring(0, 16),
+            (task['course'] == null
+                    ? ''
+                    : '${task['course']} • ${task['kind']}\n') +
+                DateTime.fromMillisecondsSinceEpoch(
+                  task['due'],
+                ).toString().substring(0, 16),
             style: TextStyle(
               color: !task['done'] && task['due'] < r.now ? Colors.red : null,
             ),
@@ -328,7 +334,9 @@ extension Study on Screen {
   // A session belongs to the local calendar date on which focus finished.
   List<Widget> stats() {
     final now = DateTime.now();
-    final days = [for (int i = 6; i >= 0; i--) date(now, -i)];
+    final days = [
+      for (int i = 0; i < 7; i++) date(now, 1 - now.weekday + i - 7 * weeksAgo),
+    ];
     final totals = <String, int>{}, subjects = <String, int>{};
     int sum = 0;
     for (final log in r.logs) {
@@ -354,8 +362,28 @@ extension Study on Screen {
     return [
       panel([
         title('${sum ~/ 60}h ${sum % 60}m', 34),
-        Text('Last 7 days   •   $streak day streak'),
-      ], color: const Color(0xffe7ddff)),
+        Text('Current streak • $streak days'),
+        Row(
+          children: [
+            IconButton(
+              onPressed: () => updateView(() => weeksAgo++),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${day(days.first)} – ${day(days.last)}'),
+              ),
+            ),
+            IconButton(
+              onPressed: weeksAgo == 0
+                  ? null
+                  : () => updateView(() => weeksAgo--),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      ], color: const Color(0xfff5e3db)),
       panel([
         title('Minutes of focus'),
         gap,
@@ -368,12 +396,12 @@ extension Study on Screen {
                   children: [
                     FittedBox(child: Text('${minutes(d)}')),
                     Container(
-                      height: 5 + 110 * minutes(d) / peak,
+                      height: 1 + 110 * minutes(d) / peak,
                       width: 22,
                       decoration: BoxDecoration(
-                        color: d == days.last
+                        color: day(d) == day(now)
                             ? colors[0]
-                            : const Color(0xffb69bea),
+                            : const Color(0xff95b59a),
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),

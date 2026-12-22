@@ -69,3 +69,11 @@ Weekly stats count each completed session on its local finish date. A streak end
 ### Art and sound
 
 The built-in animated vector placeholders work without PNGs. Add transparent, centered PNGs to assets/sprites, then rebuild. Use lowercase names such as sakura_idle.png, ren_happy.png, mio_study.png and yuzu_sleep.png. Use idle, happy, sad, sleep, eat and study for each partner. The replacement image takes over the whole character including clothing. For custom outfit variants, add the outfit index to the path in Sprite. The background remains separate. Change palette and poses in Studio.paint. Voice lines use Android speech synthesis. Zen Maru Gothic Medium is bundled under the SIL Open Font License in assets/fonts/OFL.txt.
+
+## Version 1.1 • Course journal
+
+Home shows the daily total, upcoming tasks, course partners and a draggable note board. Open Care for feeding, gifts and chat. Use the side menu to browse deadlines by date. Each course links to its own deck, notes, exams, assignments and focus goal. Add at least two distinct questions and answers to use Quiz or Matching. Practice leaves scheduled reviews untouched.
+
+Stats opens the weekly journal. Use the arrows to browse Monday–Sunday records. The goal ring always shows this week. Scrapbook badges reflect your local history. Tap one to read its requirements. Course progress counts one XP per completed minute and includes existing logs with an identical subject name.
+
+The dashboard, calendar, pin board and badges live in lib/journal.dart. Course pages and practice activities live in lib/courses.dart. They share Room and its existing local SQLite snapshot.

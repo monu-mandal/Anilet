@@ -31,99 +31,87 @@ extension Companion on Screen {
         ),
       ]),
   ];
-  List<Widget> home() {
+  Widget partnerHeading() {
     final person = cast[r.who];
-    return [
-      Row(
-        children: [
-          Expanded(child: title('${person.$1}  •  Lv. ${r.level}')),
-          if (r.data['daily'] != day(DateTime.now()))
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.redeem),
-              label: const Text('Daily +15'),
-              onPressed: () {
-                final today = day(DateTime.now());
-                if (r.data['daily'] == today) return;
-                r.data['daily'] = today;
-                r.reward(15);
-              },
-            ),
-        ],
-      ),
-      gap,
-      stage(),
-      panel([
-        for (final pair in [
-          ('Mood', 'mood'),
-          ('Hunger', 'hunger'),
-          ('Energy', 'energy'),
-          ('Bond', 'bond'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                SizedBox(width: 72, child: Text(pair.$1)),
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: pair.$2 == 'bond'
-                        ? (r.pet['bond'] % 30) / 30
-                        : r.pet[pair.$2] / 100,
-                    minHeight: 9,
-                    borderRadius: BorderRadius.circular(8),
-                    backgroundColor: const Color(0xfff3edf8),
-                    color: switch (pair.$2) {
-                      'mood' => colors[0],
-                      'energy' => colors[2],
-                      'hunger' => colors[3],
-                      _ => const Color(0xffa086d3),
-                    },
-                  ),
-                ),
-                SizedBox(
-                  width: 62,
-                  child: Text(
-                    pair.$2 == 'bond'
-                        ? '${r.pet["bond"].floor() % 30}/30'
-                        : '${r.pet[pair.$2].round()}%',
-                    textAlign: TextAlign.end,
-                  ),
-                ),
-              ],
-            ),
+    return Row(
+      children: [
+        Expanded(child: title('${person.$1}  •  Lv. ${r.level}')),
+        if (r.data['daily'] != day(DateTime.now()))
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.redeem),
+            label: const Text('Daily +15'),
+            onPressed: () {
+              final today = day(DateTime.now());
+              if (r.data['daily'] == today) return;
+              r.data['daily'] = today;
+              r.reward(15);
+            },
           ),
-        gap,
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
-            for (final item in [
-              (1, 'Feed · 3', Icons.ramen_dining),
-              (2, 'Nap', Icons.bedtime_outlined),
-              (3, 'Gift · 8', Icons.card_giftcard),
-              (4, 'Chat', Icons.chat_bubble_outline),
-            ])
-              FilledButton.tonalIcon(
-                onPressed: () => item.$1 == 4 ? chat() : r.care(item.$1),
-                icon: Icon(item.$3, size: 18),
-                label: Text(item.$2),
-              ),
-          ],
-        ),
-      ]),
-      FilledButton.icon(
-        onPressed: () => updateView(() => tab = 1),
-        icon: const Icon(Icons.timer_outlined),
-        label: Text(r.mode == 'ready' ? 'Study together' : 'Return to timer'),
-      ),
-      gap,
-      const Center(
-        child: Text('Tap your partner to pet them. Lower hunger is better.'),
-      ),
-    ];
+      ],
+    );
   }
 
+  Widget carePanel() => panel([
+    for (final pair in [
+      ('Mood', 'mood'),
+      ('Hunger', 'hunger'),
+      ('Energy', 'energy'),
+      ('Bond', 'bond'),
+    ])
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            SizedBox(width: 72, child: Text(pair.$1)),
+            Expanded(
+              child: LinearProgressIndicator(
+                value: pair.$2 == 'bond'
+                    ? (r.pet['bond'] % 30) / 30
+                    : r.pet[pair.$2] / 100,
+                minHeight: 9,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: const Color(0xfff3edf8),
+                color: switch (pair.$2) {
+                  'mood' => colors[0],
+                  'energy' => colors[2],
+                  'hunger' => colors[3],
+                  _ => const Color(0xffa086d3),
+                },
+              ),
+            ),
+            SizedBox(
+              width: 62,
+              child: Text(
+                pair.$2 == 'bond'
+                    ? '${r.pet["bond"].floor() % 30}/30'
+                    : '${r.pet[pair.$2].round()}%',
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
+      ),
+    gap,
+    Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final item in [
+          (1, 'Feed · 3', Icons.ramen_dining),
+          (2, 'Nap', Icons.bedtime_outlined),
+          (3, 'Gift · 8', Icons.card_giftcard),
+          (4, 'Chat', Icons.chat_bubble_outline),
+        ])
+          FilledButton.tonalIcon(
+            onPressed: () => item.$1 == 4 ? chat() : r.care(item.$1),
+            icon: Icon(item.$3, size: 18),
+            label: Text(item.$2),
+          ),
+      ],
+    ),
+    const Text('Tap the portrait to pet your partner. Lower hunger is better.'),
+  ]);
   void chat() {
     final p = cast[r.who];
     showModalBottomSheet(

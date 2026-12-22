@@ -115,4 +115,44 @@ void main() {
     expect(restored.coins, 5);
     expect(restored.pet['outfit'], isNull);
   });
+
+  testWidgets('Course tools, weekly journal and scrapbook on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final room = Room({
+      'courses': <String, dynamic>{
+        'DBMS': <String, dynamic>{
+          'partner': 2,
+          'goal': 300,
+          'notes': [],
+          'color': 1,
+        },
+      },
+    })..choose(0);
+    await tester.pumpWidget(Animelet(room));
+    Future<void> tap(String name) async {
+      await tester.tap(find.text(name).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(tester.takeException(), isNull);
+    }
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -480));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.ensureVisible(find.text('DBMS').first);
+    await tester.pump();
+    await tap('DBMS');
+    expect(find.text('Flashcards'), findsOneWidget);
+    await tap('Set up session');
+    expect(room.subject, 'DBMS');
+    expect(room.who, 2);
+    await tap('Stats');
+    await tap('Scrapbook');
+    expect(find.text('Achievements'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

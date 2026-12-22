@@ -5,6 +5,8 @@ import 'model.dart';
 import 'package:flutter/services.dart';
 import 'sprite.dart';
 part 'study.dart';
+part 'journal.dart';
+part 'courses.dart';
 part 'companion.dart';
 
 Future<void> main() async {
@@ -38,13 +40,13 @@ class Animelet extends StatelessWidget {
       fontFamily: 'Zen',
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff8863c6),
-        surface: const Color(0xfffffaff),
+        seedColor: const Color(0xff79523f),
+        surface: const Color(0xfffffcf7),
       ),
-      scaffoldBackgroundColor: const Color(0xfffaf6ff),
+      scaffoldBackgroundColor: const Color(0xfff9f6ef),
       navigationBarTheme: const NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: Color(0xffe8dcff),
+        indicatorColor: Color(0xfff7d6de),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(minimumSize: const Size(48, 46)),
@@ -72,6 +74,7 @@ Widget panel(List<Widget> children, {Color color = Colors.white}) => Container(
   margin: const EdgeInsets.only(bottom: 12),
   decoration: BoxDecoration(
     color: color,
+    border: Border.all(color: const Color(0xffede6dc)),
     borderRadius: BorderRadius.circular(24),
   ),
   child: Column(
@@ -106,6 +109,18 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
   late final Timer timer;
   int tab = 0, studyTab = 0;
   int? deck;
+  String? course;
+  int journalTab = 0, weeksAgo = 0;
+  void navigate(int page, [int sub = 0]) {
+    setState(() {
+      course = null;
+      tab = page;
+      studyTab = sub;
+      deck = null;
+      flipped = false;
+    });
+  }
+
   bool flipped = false;
   @override
   void initState() {
@@ -195,92 +210,121 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
     listenable: r,
     builder: (context, _) {
       final selected = r.chosen;
-      return Scaffold(
-        bottomNavigationBar: !selected
-            ? null
-            : NavigationBar(
-                selectedIndex: tab,
-                onDestinationSelected: (i) => setState(() => tab = i),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.cottage_outlined),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.menu_book_rounded),
-                    label: 'Study',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.bar_chart_rounded),
-                    label: 'Stats',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.storefront_rounded),
-                    label: 'Shop',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.extension_outlined),
-                    label: 'Games',
-                  ),
-                ],
-              ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: ListView(
-                key: ValueKey('$selected-$tab-$studyTab'),
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: title(
-                          [
-                            'Animelet',
-                            'StudyMate',
-                            'Your week',
-                            'Little shop',
-                            'Playroom',
-                          ][tab],
-                          28,
-                        ),
-                      ),
-                      if (selected) ...[
-                        Chip(
-                          avatar: const Icon(
-                            Icons.paid,
-                            color: Color(0xffbf7b1f),
-                          ),
-                          label: Text('${r.coins}'),
-                        ),
-                        IconButton(
-                          tooltip: 'Profile',
-                          onPressed: profile,
-                          icon: const Icon(
-                            Icons.account_circle_outlined,
-                            size: 30,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (r.failed)
-                    const Text(
-                      'Save or reminder failed. Check your device storage and notification settings.',
+      return PopScope(
+        canPop: course == null,
+        onPopInvokedWithResult: (popped, result) {
+          if (!popped && course != null) navigate(0);
+        },
+        child: Scaffold(
+          drawer: selected ? menu() : null,
+          bottomNavigationBar: !selected
+              ? null
+              : NavigationBar(
+                  selectedIndex: tab,
+                  onDestinationSelected: (i) => navigate(i),
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.cottage_outlined),
+                      label: 'Home',
                     ),
-                  gap,
-                  if (!selected)
-                    ...picker()
-                  else
-                    ...switch (tab) {
-                      0 => home(),
-                      1 => study(),
-                      2 => stats(),
-                      3 => shop(),
-                      _ => games(),
-                    },
-                ],
+                    NavigationDestination(
+                      icon: Icon(Icons.menu_book_rounded),
+                      label: 'Study',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.bar_chart_rounded),
+                      label: 'Stats',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.storefront_rounded),
+                      label: 'Shop',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.extension_outlined),
+                      label: 'Games',
+                    ),
+                  ],
+                ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: ListView(
+                  key: ValueKey('$selected-$tab-$studyTab-$course-$journalTab'),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
+                  children: [
+                    Row(
+                      children: [
+                        if (selected)
+                          Builder(
+                            builder: (ctx) => IconButton(
+                              tooltip: course == null ? 'Menu' : 'Back',
+                              onPressed: () {
+                                if (course != null) {
+                                  navigate(0);
+                                } else {
+                                  Scaffold.of(ctx).openDrawer();
+                                }
+                              },
+                              icon: Icon(
+                                course == null
+                                    ? Icons.menu_rounded
+                                    : Icons.arrow_back_rounded,
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: title(
+                              [
+                                course == null ? 'Animelet' : 'Course',
+                                'StudyMate',
+                                'Journal',
+                                'Little shop',
+                                'Playroom',
+                              ][tab],
+                              26,
+                            ),
+                          ),
+                        ),
+                        if (selected) ...[
+                          Chip(
+                            avatar: const Icon(
+                              Icons.paid,
+                              color: Color(0xffbf7b1f),
+                            ),
+                            label: Text('${r.coins}'),
+                          ),
+                          IconButton(
+                            tooltip: 'Profile',
+                            onPressed: profile,
+                            icon: const Icon(
+                              Icons.account_circle_outlined,
+                              size: 30,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (r.failed)
+                      const Text(
+                        'Save or reminder failed. Check your device storage and notification settings.',
+                      ),
+                    gap,
+                    if (!selected)
+                      ...picker()
+                    else
+                      ...switch (tab) {
+                        0 => course == null ? todayView() : courseView(course!),
+                        1 => study(),
+                        2 => journal(),
+                        3 => shop(),
+                        _ => games(),
+                      },
+                  ],
+                ),
               ),
             ),
           ),
