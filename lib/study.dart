@@ -19,7 +19,6 @@ extension Study on Screen {
     final seconds = ready ? r.focus * 60 : r.left;
 
     return [
-      stage(180),
       panel([
         Center(
           child: title(
@@ -34,6 +33,13 @@ extension Study on Screen {
         Center(child: FittedBox(child: title(r.countdown, 54))),
         gap,
         if (ready) ...[
+          FilledButton(
+            onPressed: () {
+              r.start();
+            },
+            child: const Text('Start together'),
+          ),
+          gap,
           ListTile(
             leading: const Icon(Icons.bookmark_outline),
             title: Text(r.subject),
@@ -75,12 +81,6 @@ extension Study on Screen {
               ],
             ),
           gap,
-          FilledButton(
-            onPressed: () {
-              r.start();
-            },
-            child: const Text('Start together'),
-          ),
         ] else ...[
           LinearProgressIndicator(
             value: (1 - seconds / ((r.mode == 'focus' ? r.focus : r.rest) * 60))
@@ -119,6 +119,7 @@ extension Study on Screen {
           ),
         ],
       ]),
+      stage(170),
       const Text(
         'Finish a focus block to earn 1 coin and 1 bond point per minute. You can leave this screen safely.',
       ),

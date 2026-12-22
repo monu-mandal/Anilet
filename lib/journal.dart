@@ -187,7 +187,11 @@ extension Journal on Screen {
       shortcut(
         Icons.done_rounded,
         'To-do',
-        tasks.isEmpty ? 'Add a deadline' : tasks.first['title'],
+        tasks.isEmpty
+            ? 'Add a to-do'
+            : tasks.first['course'] == null
+            ? tasks.first['title']
+            : '${tasks.first['course']} • ${tasks.first['title']}',
         () => navigate(1, 2),
       ),
       gap,

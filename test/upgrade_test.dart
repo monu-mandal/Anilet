@@ -54,11 +54,7 @@ void main() {
     await tester.tap(find.text('Study'));
     await tester.pump();
     final start = find.text('Start together');
-    await tester.scrollUntilVisible(
-      start,
-      180,
-      scrollable: find.byType(Scrollable).first,
-    );
+    expect(start.hitTestable(), findsOneWidget);
     await tester.tap(start);
     await tester.pump();
     String clock() =>
