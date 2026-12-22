@@ -306,7 +306,8 @@ class _LoginState extends State<Login> {
                     ] else ...[
                       title(create ? 'Create an account' : 'Welcome back', 24),
                       gap,
-                      if (!local) ...[
+                      if (!local &&
+                          const bool.fromEnvironment('GOOGLE_ENABLED')) ...[
                         OutlinedButton.icon(
                           onPressed: busy ? null : google,
                           icon: const Icon(Icons.login),

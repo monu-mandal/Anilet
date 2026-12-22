@@ -62,6 +62,7 @@ jobs:
 
       - name: Build universal release APK
         env:
+          GOOGLE_ENABLED: ${{ vars.GOOGLE_ENABLED }}
           PROJECT_URL: ${{ vars.SUPABASE_URL }}
           PUBLIC_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
@@ -72,6 +73,7 @@ jobs:
             echo "Device-only build (Supabase variables unset)" >> "$GITHUB_STEP_SUMMARY"
           fi
           flutter build apk --release --no-pub \
+            --dart-define="GOOGLE_ENABLED=${GOOGLE_ENABLED:-false}" \
             --dart-define="SUPABASE_URL=$PROJECT_URL" \
             --dart-define="SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY"
           cp build/app/outputs/flutter-apk/app-release.apk Animelet.apk
