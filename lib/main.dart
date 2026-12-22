@@ -340,6 +340,25 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
+                        if (!selected && r.account != null)
+                          IconButton(
+                            tooltip: 'Sign out',
+                            icon: const Icon(Icons.logout),
+                            onPressed: () async {
+                              if (widget.cloud != null)
+                                await backend.auth.signOut(
+                                  scope: SignOutScope.local,
+                                );
+                              await Room.bridge.invokeMethod<void>('logout');
+                              if (context.mounted)
+                                Navigator.of(context).pushAndRemoveUntil(
+                                  MaterialPageRoute(
+                                    builder: (_) => const Login(resume: false),
+                                  ),
+                                  (_) => false,
+                                );
+                            },
+                          ),
                         if (selected) ...[
                           Chip(
                             avatar: const Icon(

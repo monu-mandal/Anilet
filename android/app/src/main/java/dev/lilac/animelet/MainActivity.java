@@ -65,12 +65,15 @@ public class MainActivity extends FlutterActivity {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),52);}
                     catch(ActivityNotFoundException e){imageResult=null;result.error("photo","No picker",null);}
                     break;
-                case "account": case "save": case "logout": case "resume": case "guest": case "cloud":
+                case "copyLocal": case "account": case "save": case "logout": case "resume": case "guest": case "cloud":
                     worker.execute(()->{
                         try{
                             SharedPreferences prefs=getSharedPreferences("reminders",0);
                             String value=null;
-                            if(call.method.equals("guest") || call.method.equals("resume") || call.method.equals("cloud")){
+                            if(call.method.equals("copyLocal")){
+                                if(active==null||!active.startsWith("@cloud-"))throw new Profiles.AuthError("denied");
+                                value=Profiles.login(this,call.argument("name"),call.argument("password"),false);
+                            }else if(call.method.equals("guest") || call.method.equals("resume") || call.method.equals("cloud")){
                                 String key=prefs.getString("owner",null);
                                 if(call.method.equals("guest")){
                                     key=prefs.getString("deviceGuest",null);

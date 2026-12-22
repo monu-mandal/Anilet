@@ -53,4 +53,30 @@ void main() {
       true,
     );
   });
+
+  testWidgets(
+    'Import reads a verified local snapshot without copying private sync metadata',
+    (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(Room.bridge, (call) async {
+        expect(call.method, 'copyLocal');
+        expect(call.arguments['name'], 'localstudent');
+        return jsonEncode({
+          'coins': 47,
+          'who': 2,
+          '_revision': 300,
+          '_username': 'old',
+          'diary': [],
+        });
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(Room.bridge, null));
+      final save = CloudSave(Room({}), 'example');
+      final copy = await save.prepareImport('localstudent', 'example password');
+      expect(copy['coins'], 47);
+      expect(copy.containsKey('_username'), false);
+      expect(copy.containsKey('_revision'), false);
+      expect(save.data, isEmpty);
+    },
+  );
 }

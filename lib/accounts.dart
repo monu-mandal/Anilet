@@ -11,6 +11,9 @@ class Login extends StatefulWidget {
 }
 
 class _LoginState extends State<Login> {
+  bool importOld = false;
+  final oldName = TextEditingController(),
+      oldPassword = TextEditingController();
   final user = TextEditingController(),
       password = TextEditingController(),
       confirm = TextEditingController();
@@ -59,6 +62,8 @@ class _LoginState extends State<Login> {
   @override
   void dispose() {
     auth?.cancel();
+    oldName.dispose();
+    oldPassword.dispose();
     user.dispose();
     password.dispose();
     confirm.dispose();
@@ -145,7 +150,19 @@ class _LoginState extends State<Login> {
         return;
       }
       final save = choosing!;
+      // Local credentials never become part of the cloud payload.
+      final legacy = importOld
+          ? await save.prepareImport(
+              oldName.text.trim().toLowerCase(),
+              oldPassword.text,
+            )
+          : null;
       await save.claim(name);
+      if (legacy != null) {
+        save.data.addAll(legacy);
+        save.data['_pending'] = true;
+      }
+      oldPassword.clear();
       choosing = null;
       await save.attach(name);
       enter(save.room, save);
@@ -239,9 +256,44 @@ class _LoginState extends State<Login> {
                           labelText: 'Username',
                         ),
                       ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: importOld,
+                        onChanged: busy
+                            ? null
+                            : (v) => setState(() => importOld = v ?? false),
+                        title: const Text('Copy an existing local profile'),
+                      ),
+                      if (importOld) ...[
+                        const Text(
+                          'Upload a copy of your progress, diary and photos to this new account. The original stays on this phone.',
+                        ),
+                        gap,
+                        TextField(
+                          controller: oldName,
+                          decoration: const InputDecoration(
+                            labelText: 'Previous local username',
+                          ),
+                        ),
+                        gap,
+                        TextField(
+                          controller: oldPassword,
+                          obscureText: true,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          decoration: const InputDecoration(
+                            labelText: 'Previous local password',
+                          ),
+                        ),
+                        gap,
+                      ],
                       FilledButton(
                         onPressed: busy ? null : submit,
-                        child: const Text('Claim username'),
+                        child: Text(
+                          importOld
+                              ? 'Claim and copy profile'
+                              : 'Claim username',
+                        ),
                       ),
                     ] else if (signed) ...[
                       title('Opening your profile…'),
@@ -371,6 +423,9 @@ class _LoginState extends State<Login> {
                                   scope: SignOutScope.local,
                                 );
                                 choosing = null;
+                                importOld = false;
+                                oldPassword.clear();
+                                oldName.clear();
                                 user.clear();
                               }),
                         child: const Text('Use another account'),

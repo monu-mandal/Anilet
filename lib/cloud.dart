@@ -98,6 +98,31 @@ class CloudSave {
     return row?['username'];
   }
 
+  Future<RowData> prepareImport(String name, String password) async {
+    final raw = await Room.bridge.invokeMethod<String>('copyLocal', {
+      'name': name,
+      'password': password,
+    });
+    final snapshot = Map<String, dynamic>.from(jsonDecode(raw!));
+    snapshot.removeWhere((k, _) => k.startsWith('_'));
+    if (images(snapshot).every((photos) => photos.isEmpty)) return snapshot;
+    final dir = Directory(
+      '${(await getApplicationDocumentsDirectory()).path}/$uid',
+    );
+    await dir.create(recursive: true);
+    // Separate files let either account delete a page independently.
+    for (final photos in images(snapshot)) {
+      for (int i = 0; i < photos.length; i++) {
+        final source = File(photos[i]);
+        final photo = source.uri.pathSegments.last;
+        if (!photoName.hasMatch(photo))
+          throw const FormatException('Invalid image');
+        photos[i] = (await source.copy('${dir.path}/$photo')).path;
+      }
+    }
+    return snapshot;
+  }
+
   Future<void> claim(String handle) async {
     await backend.from('animelet_profiles').insert({'username': handle});
   }

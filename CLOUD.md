@@ -1,6 +1,6 @@
 # Anilet cloud setup
 
-The app is usable locally with no external project. Google, email and anonymous cloud accounts appear in a configured build. Local profiles remain separate. Do not uninstall a previous build containing important local progress.
+The app is usable locally with no external project. Google, email and anonymous cloud accounts appear in a configured build. Local profiles remain separate. At first username selection, you can choose to copy a local profile, including diary photos, by verifying its password on the device. This is a one-time copy and requires the old installation data to still be present. Do not uninstall a previous build containing important local progress.
 
 1. In the [Supabase dashboard](https://supabase.com/dashboard), create a Free project under your organization. Pick a nearby region such as Mumbai if available. Store your database password privately.
 2. In SQL Editor run [the migration](supabase/migrations/202612220001_animelet.sql) once on the new project. It creates two private tables, a revision check and a private JPEG bucket. Never disable row-level security.

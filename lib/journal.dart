@@ -94,8 +94,27 @@ extension Journal on Screen {
                       const Duration(seconds: 10),
                     );
                     if (widget.cloud!.dirty) {
-                      message('Sync pending. Retry before signing out.');
-                      return;
+                      if (!mounted) return;
+                      final leave = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Changes still on this device'),
+                          content: const Text(
+                            'The last upload did not finish. Leaving keeps the unsynced copy on this device only.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Stay'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Sign out anyway'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (leave != true) return;
                     }
                     await backend.auth.signOut(scope: SignOutScope.local);
                     widget.cloud!.close();
