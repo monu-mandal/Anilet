@@ -43,17 +43,73 @@ extension Journal on Screen {
             ),
           const Divider(),
           alerts(),
+          if (widget.cloud != null)
+            ListTile(
+              leading: const Icon(Icons.cloud_sync_outlined),
+              title: Text(
+                widget.cloud!.problem ??
+                    (widget.cloud!.dirty ? 'Sync pending' : 'Saved to cloud'),
+              ),
+              subtitle: const Text('Tap to retry pending uploads'),
+              onTap: () => widget.cloud!.flush(),
+            ),
           if (r.account != null)
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Sign out'),
-              subtitle: Text(r.account!),
+              subtitle: Text(
+                widget.cloud != null
+                    ? '@${r.data['_username']}'
+                    : r.account!.startsWith('@guest-')
+                    ? 'Device guest'
+                    : '${r.account} • local',
+              ),
               onTap: () async {
                 Navigator.pop(context);
+                if (widget.cloud != null) {
+                  if (backend.auth.currentUser?.isAnonymous == true) {
+                    final yes = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Leave guest profile?'),
+                        content: const Text(
+                          'You won’t be able to sign back into this guest account.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Sign out'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (yes != true) return;
+                  }
+                  try {
+                    await widget.cloud!.flush().timeout(
+                      const Duration(seconds: 10),
+                    );
+                    if (widget.cloud!.dirty) {
+                      message('Sync pending. Retry before signing out.');
+                      return;
+                    }
+                    await backend.auth.signOut(scope: SignOutScope.local);
+                    widget.cloud!.close();
+                  } catch (_) {
+                    message('Could not complete sign-out. Please retry.');
+                    return;
+                  }
+                }
                 await Room.bridge.invokeMethod<void>('logout');
                 if (mounted)
                   Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const Login()),
+                    MaterialPageRoute(
+                      builder: (_) => const Login(resume: false),
+                    ),
                     (_) => false,
                   );
               },

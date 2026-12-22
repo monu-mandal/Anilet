@@ -60,6 +60,15 @@ final class Profiles {
             } finally { db.endTransaction(); }
         }
     }
+    // Reserved keys cannot be chosen through local registration.
+    static String cache(Context c,String name,boolean create){
+        try(SQLiteDatabase db=open(c)){
+            if(create) db.execSQL("INSERT OR IGNORE INTO profiles(name,body) VALUES(?,?)",new Object[]{name,"{}"});
+            try(Cursor row=db.rawQuery("SELECT body FROM profiles WHERE name=?",new String[]{name})){
+                return row.moveToFirst()?row.getString(0):null;
+            }
+        }
+    }
     static void save(Context c,String name,String body){
         try(SQLiteDatabase db=open(c)){
             db.execSQL("UPDATE profiles SET body=? WHERE name=?",new Object[]{body,name});

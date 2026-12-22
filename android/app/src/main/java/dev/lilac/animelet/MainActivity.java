@@ -65,12 +65,36 @@ public class MainActivity extends FlutterActivity {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),52);}
                     catch(ActivityNotFoundException e){imageResult=null;result.error("photo","No picker",null);}
                     break;
-                case "account": case "save": case "logout":
+                case "account": case "save": case "logout": case "resume": case "guest": case "cloud":
                     worker.execute(()->{
                         try{
                             SharedPreferences prefs=getSharedPreferences("reminders",0);
                             String value=null;
-                            if(call.method.equals("account")){
+                            if(call.method.equals("guest") || call.method.equals("resume") || call.method.equals("cloud")){
+                                String key=prefs.getString("owner",null);
+                                if(call.method.equals("guest")){
+                                    key=prefs.getString("deviceGuest",null);
+                                    if(key==null){
+                                        key="@guest-"+java.util.UUID.randomUUID();
+                                        prefs.edit().putString("deviceGuest",key).apply();
+                                    }
+                                }else if(call.method.equals("cloud")){
+                                    String id=call.argument("id");
+                                    key="@cloud-"+java.util.UUID.fromString(id);
+                                }else if(key!=null && key.startsWith("@cloud-")){
+                                    // Cloud sessions can only be restored by Supabase.
+                                    key=null;
+                                }
+                                if(key!=null){
+                                    String body=Profiles.cache(this,key,!call.method.equals("resume"));
+                                    if(body!=null){
+                                        active=key;
+                                        prefs.edit().putString("owner",key).apply();
+                                        schedule(body);
+                                        value=new org.json.JSONObject().put("key",key).put("body",body).toString();
+                                    }
+                                }
+                            }else if(call.method.equals("account")){
                                 String name=call.argument("name");
                                 value=Profiles.login(this,name,call.argument("password"),Boolean.TRUE.equals(call.argument("register")));
                                 active=name;

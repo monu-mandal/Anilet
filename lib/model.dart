@@ -170,7 +170,10 @@ class Room extends ChangeNotifier {
   bool failed = false;
   // MethodChannel calls arrive in order. The native side serializes SQLite
   // writes on one worker. Animations and one-second ticks never write to disk.
-  void save() {
+  VoidCallback? onEdit;
+  void signal() => notifyListeners();
+  void save({bool localOnly = false}) {
+    if (!localOnly) onEdit?.call();
     if (native) {
       bridge
           .invokeMethod<void>('save', {

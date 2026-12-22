@@ -1,4 +1,7 @@
 # Animelet · StudyMate
+ 
+**Version 1.3** • [Set up Google, email, guest sign-in and cloud saves](CLOUD.md). Local saves work without cloud configuration.
+
 [Download Android builds](https://github.com/monu-mandal/Anilet/actions/workflows/build-apk.yml)
 
 Open a successful run and select **Animelet-APK** under **Artifacts**. Sign in to GitHub if needed. Extract the ZIP and open **Animelet.apk** on your Android phone. Each artifact is kept for 30 days. Use **Run workflow** on main to generate a fresh download.
@@ -10,7 +13,7 @@ One Android app with four original study partners. Each has personal stats, dial
 
 ## Build a release APK
 
-Use Flutter 3.32.8 stable (Dart 3.8), JDK 17, Android SDK platform 35, Android SDK command-line tools and build tools 35.0.0. Android Studio's SDK Manager can install these. The first build needs internet to populate the development caches. The installed app works offline.
+Use Flutter 3.32.8 stable (Dart 3.8), JDK 17, Android SDK platform 36, Android SDK command-line tools and build tools 35.0.0. Android Studio's SDK Manager can install these. The first build needs internet to populate the development caches. The installed app works offline.
 
 From the extracted animelet directory, run
 

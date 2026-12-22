@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'model.dart';
+import 'cloud.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 import 'sprite.dart';
 part 'study.dart';
@@ -18,6 +20,13 @@ Future<void> main() async {
   spriteAssets = (await AssetManifest.loadFromAssetBundle(
     rootBundle,
   )).listAssets().toSet();
+  if (configured) {
+    try {
+      await startCloud();
+    } catch (_) {
+      cloudUnavailable = true;
+    }
+  }
   runApp(const Animelet(null));
 }
 
@@ -90,7 +99,8 @@ Widget choices(List<String> options, int current, ValueChanged<int> onChange) =>
 
 class Shell extends StatefulWidget {
   final Room room;
-  const Shell(this.room, {super.key});
+  final CloudSave? cloud;
+  const Shell(this.room, {this.cloud, super.key});
   @override
   State<Shell> createState() => Screen();
 }
@@ -133,10 +143,13 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) r.refresh();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.resumed)
+      widget.cloud?.flush();
   }
 
   @override
   void dispose() {
+    widget.cloud?.close();
     timer.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

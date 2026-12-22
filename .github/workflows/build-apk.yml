@@ -61,8 +61,19 @@ jobs:
           fi
 
       - name: Build universal release APK
+        env:
+          PROJECT_URL: ${{ vars.SUPABASE_URL }}
+          PUBLIC_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          flutter build apk --release --no-pub
+          if [[ -n "$PROJECT_URL" || -n "$PUBLIC_KEY" ]]; then
+            [[ "$PROJECT_URL" =~ ^https://[a-z0-9-]+\.supabase\.co/?$ && "$PUBLIC_KEY" == sb_publishable_* ]] || { echo "Check Supabase URL and publishable key"; exit 1; }
+            echo "Cloud-enabled build" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Device-only build (Supabase variables unset)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          flutter build apk --release --no-pub \
+            --dart-define="SUPABASE_URL=$PROJECT_URL" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=$PUBLIC_KEY"
           cp build/app/outputs/flutter-apk/app-release.apk Animelet.apk
           test -s Animelet.apk
           sha256sum Animelet.apk >> "$GITHUB_STEP_SUMMARY"
