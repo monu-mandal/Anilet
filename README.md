@@ -77,3 +77,17 @@ Home shows the daily total, upcoming tasks, course partners and a draggable note
 Stats opens the weekly journal. Use the arrows to browse Monday–Sunday records. The goal ring always shows this week. Scrapbook badges reflect your local history. Tap one to read its requirements. Course progress counts one XP per completed minute and includes existing logs with an identical subject name.
 
 The dashboard, calendar, pin board and badges live in lib/journal.dart. Course pages and practice activities live in lib/courses.dart. They share Room and its existing local SQLite snapshot.
+
+## Version 1.2 • Accounts and daily life
+
+Create a username and password on this phone. On an in-place upgrade, the first account claims the old single-user SQLite save. Later accounts start separately. Sign out from the menu. Only the active profile schedules alerts. Sign-out stops its alarms. The next login reconciles any running timer from its saved deadline.
+
+Accounts use a salted PBKDF2 password verifier and private Android app storage. The database and photos are not separately encrypted. No email recovery, cloud synchronization or server backup is provided. Deleting app data or uninstalling removes every profile and photo. Keep the same Android signing key for upgrades.
+
+- **Study** shows the live countdown above every tab. Choose Tasks to add a general or course-tagged item with an optional deadline. Check it to move it to Finished, or uncheck to reopen.
+- **Home** has separate Large, Medium and Small pin layouts. Add a linked task and tap its pin to toggle completion. Unpinning leaves the task intact.
+- **Stats → Diary** or the menu's Journal entry opens the diary. Write an entry, add up to four local photos, choose paper and add stickers.
+- **Shop** shows previews by category. Wardrobe and scene selections are per partner.
+- **Games** awards each of ten levels once per game. Course practice shares one daily coin reward across quiz and matching.
+
+Profiles.java manages authentication and SQLite rows. accounts.dart handles sign-in, diary.dart edits entries, and play.dart contains the shop and level challenges. Room.win checks the next eligible level before adding coins. The countdown tests inject a clock so a minute can pass without a real-time wait.

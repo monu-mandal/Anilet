@@ -25,7 +25,7 @@ public class Reminder extends BroadcastReceiver {
             JSONArray tasks=s.optJSONArray("tasks");
             if(tasks!=null)for(int i=0;i<tasks.length();i++){
                 JSONObject task=tasks.getJSONObject(i);
-                if(!task.optBoolean("done"))add(events,task.getLong("due"),task.getString("title"));
+                if(!task.optBoolean("done") && !task.isNull("due"))add(events,task.getLong("due"),task.getString("title"));
             }
             int who=s.optInt("who");
             JSONObject p=s.optJSONObject("p"+who);
@@ -63,7 +63,7 @@ public class Reminder extends BroadcastReceiver {
     @Override public void onReceive(Context c,Intent intent){
         PendingResult token=goAsync();
         MainActivity.worker.execute(()->{
-            try{sync(c,MainActivity.read(c,null));}
+            try{sync(c,Profiles.reminderState(c));}
             catch(Exception e){android.util.Log.e("Animelet","Alarm refresh failed",e);}
             finally{token.finish();}
         });

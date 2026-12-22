@@ -15,8 +15,16 @@ const ink = Color(0xff513b31);
 class Sprite extends StatefulWidget {
   final int id;
   final String pose;
-  final int? outfit, room;
-  const Sprite(this.id, this.pose, {this.outfit, this.room, super.key});
+  final int? outfit, room, environment, hair;
+  const Sprite(
+    this.id,
+    this.pose, {
+    this.outfit,
+    this.room,
+    this.environment,
+    this.hair,
+    super.key,
+  });
   @override
   State<Sprite> createState() => _SpriteState();
 }
@@ -132,6 +140,84 @@ class Studio extends CustomPainter {
       c.drawColor(Color(bg), BlendMode.src);
       c.translate(size.width / 2, size.height / 2);
       c.scale(scale);
+      // The window scene and room furnishings can be equipped independently.
+      if (w.environment != null) {
+        final night = w.environment == 8, park = w.environment == 6;
+        final sky = night
+            ? const Color(0xff423665)
+            : park
+            ? const Color(0xffbee5f3)
+            : const Color(0xffffb894);
+        box(-500, -150, 1000, 300, 0, sky);
+        oval(-79, -58, 24, 24, night ? white : gold);
+        if (night) {
+          oval(-70, -65, 21, 21, sky);
+          for (int i = 0; i < 40; i++) {
+            oval(
+              (i * 57 % 360) - 180.0,
+              (i * 39 % 123) - 99.0,
+              1.5,
+              1.5,
+              white,
+            );
+          }
+        }
+        if (park) {
+          for (final side in [-1.0, 1.0]) {
+            box(side * 112, -40, 14, 124, 5, ink);
+            for (int j = 0; j < 6; j++) {
+              oval(
+                side * (112 + cos(j) * 36),
+                -50 + sin(j) * 23,
+                38,
+                33,
+                j.isEven ? const Color(0xfff9aabe) : const Color(0xffffd3dd),
+              );
+            }
+          }
+        }
+        if (w.environment == 7) {
+          box(-500, -6, 1000, 120, 0, const Color(0xff73b8c8));
+          for (int i = 0; i < 24; i++) {
+            box(
+              i * 47 % 320 - 160.0 + wave * 3,
+              i * 17 % 76 - 3.0,
+              26,
+              3,
+              2,
+              white,
+            );
+          }
+        } else {
+          for (int i = 0; i < 5; i++) {
+            oval(
+              i * 86 - 170.0,
+              75,
+              85,
+              i.isEven ? 65 : 46,
+              night ? const Color(0xff272646) : const Color(0xff87b89b),
+            );
+          }
+        }
+        if (w.room != null) {
+          for (final x in [-103.0, 103.0]) {
+            box(x - 4, -108, 8, 205, 2, white);
+            oval(
+              x,
+              -62,
+              14,
+              18,
+              w.room == 5
+                  ? gold
+                  : w.room == 4
+                  ? const Color(0xff87b89b)
+                  : const Color(0xffffb099),
+            );
+          }
+        }
+        box(-500, 77, 1000, 40, 0, const Color(0xffd6a586));
+        return;
+      }
       box(-149, -84, 129, 151, 21, white);
       box(-143, -78, 117, 138, 17, const Color(0xffbcdcfb));
       oval(-107, -43, 18, 18, gold);
@@ -188,13 +274,28 @@ class Studio extends CustomPainter {
           : wave * .025,
     );
     oval(0, -14, 70, 74, dark);
-    if (id == 0 || id == 3) {
+    if (w.hair == 9) {
+      for (final x in [-52.0, 52.0]) {
+        oval(x, -65, 27, 27, dark);
+        oval(x, -68, 23, 22, hair);
+        oval(x, -49, 13, 5, gold);
+      }
+    } else if (w.hair == 10) {
+      box(-70, -28, 140, 90, 19, dark);
+      for (final x in [-58.0, 58.0]) {
+        oval(x, 10, 13, 44, hair);
+      }
+    } else if (w.hair == 11) {
+      oval(60, -23, 31, 65, dark);
+      oval(65, -25, 23, 58, hair);
+      oval(47, -68, 12, 10, gold);
+    } else if (id == 0 || id == 3) {
       for (final s in [-1.0, 1.0]) {
         oval(s * 58, -38, 24, id == 0 ? 43 : 26, dark);
         oval(s * 58, -45, 21, id == 0 ? 34 : 22, hair);
       }
     }
-    if (id == 2) box(-68, -29, 136, 110, 30, dark);
+    if (w.hair == null && id == 2) box(-68, -29, 136, 110, 30, dark);
     box(-40, 32, 80, 66, 25, dark);
     box(-37, 34, 74, 63, 23, shirt);
     path(

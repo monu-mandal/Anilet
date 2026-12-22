@@ -21,7 +21,14 @@ extension Journal on Screen {
             ('Calendar', Icons.calendar_month_outlined, calendar),
             ('Study', Icons.menu_book_outlined, () => navigate(1)),
             ('To-do', Icons.check_circle_outline, () => navigate(1, 2)),
-            ('Journal', Icons.auto_stories_outlined, () => navigate(2)),
+            (
+              'Journal',
+              Icons.auto_stories_outlined,
+              () {
+                journalTab = 2;
+                navigate(2);
+              },
+            ),
             ('Shop', Icons.shopping_bag_outlined, () => navigate(3)),
             ('Games', Icons.extension_outlined, () => navigate(4)),
             ('Profile', Icons.person_outline, profile),
@@ -36,6 +43,21 @@ extension Journal on Screen {
             ),
           const Divider(),
           alerts(),
+          if (r.account != null)
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              subtitle: Text(r.account!),
+              onTap: () async {
+                Navigator.pop(context);
+                await Room.bridge.invokeMethod<void>('logout');
+                if (mounted)
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const Login()),
+                    (_) => false,
+                  );
+              },
+            ),
         ],
       ),
     ),
@@ -50,8 +72,9 @@ extension Journal on Screen {
         builder: (_, update) {
           final entries = r.tasks.where(
             (t) =>
+                t['due'] != null &&
                 day(DateTime.fromMillisecondsSinceEpoch(t['due'])) ==
-                day(selected),
+                    day(selected),
           );
           return SafeArea(
             child: SizedBox(
@@ -72,14 +95,7 @@ extension Journal on Screen {
                   gap,
                   if (entries.isEmpty) const Text('No deadlines on this day.'),
                   for (final t in entries)
-                    CheckboxListTile(
-                      title: Text(t['title']),
-                      value: t['done'],
-                      onChanged: (v) {
-                        update(() => t['done'] = v);
-                        r.save();
-                      },
-                    ),
+                    taskRow(t, refresh: () => update(() {})),
                   TextButton(
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -229,13 +245,37 @@ extension Journal on Screen {
           ),
         ],
       ),
+      choices(
+        ['Large', 'Medium', 'Small'],
+        boardSize,
+        (i) => updateView(() => boardSize = i),
+      ),
+      gap,
       board(),
+      gap,
+      FilledButton.tonalIcon(
+        onPressed: () => addTask(onBoard: true),
+        icon: const Icon(Icons.playlist_add),
+        label: const Text('Add to board & to-do list'),
+      ),
       gap,
       Center(child: Text('Updated ${day(now)}')),
     ];
   }
 
-  List get pins => r.data['pins'] ??= [];
+  List get pins => r.boardPins(boardSize);
+  void placePin(String value, [int? task]) {
+    pins.add({
+      'text': value,
+      'task': task,
+      'x': pins.length % 2 * .85,
+      'y': pins.length % 3 * .4,
+    });
+  }
+
+  dynamic linked(dynamic pin) => r.tasks
+      .where((t) => pin['task'] != null && t['id'] == pin['task'])
+      .firstOrNull;
   Future<void> pin([int? i]) async {
     final value = await ask(
       'Pin a note',
@@ -243,11 +283,7 @@ extension Journal on Screen {
     );
     if (value == null) return;
     if (i == null) {
-      pins.add({
-        'text': value,
-        'x': pins.length % 2 * .85,
-        'y': pins.length % 3 * .4,
-      });
+      placePin(value);
     } else {
       pins[i]['text'] = value;
     }
@@ -256,7 +292,7 @@ extension Journal on Screen {
 
   // Relative positions keep the notes on the corkboard after rotation.
   Widget board() => Container(
-    height: 248,
+    height: [320.0, 240.0, 164.0][boardSize],
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: const Color(0xffdfb991),
@@ -300,7 +336,15 @@ extension Journal on Screen {
                     p['y'] = (p['y'] + d.delta.dy / h).clamp(0.0, 1.0);
                   }),
                   onPanEnd: (_) => r.save(),
-                  onTap: () => pin(i),
+                  onTap: () {
+                    final task = linked(pins[i]);
+                    if (task == null) {
+                      pin(i);
+                    } else {
+                      task['done'] = !task['done'];
+                      r.save();
+                    }
+                  },
                   child: Card(
                     color: pastels[i % 5],
                     child: Column(
@@ -308,7 +352,14 @@ extension Journal on Screen {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Icon(Icons.push_pin, size: 16),
+                            Icon(
+                              linked(pins[i]) == null
+                                  ? Icons.push_pin
+                                  : linked(pins[i])['done']
+                                  ? Icons.check_box
+                                  : Icons.check_box_outline_blank,
+                              size: 16,
+                            ),
                             IconButton(
                               tooltip: 'Unpin',
                               visualDensity: VisualDensity.compact,
@@ -325,6 +376,11 @@ extension Journal on Screen {
                             padding: const EdgeInsets.symmetric(horizontal: 7),
                             child: Text(
                               pins[i]['text'],
+                              style: TextStyle(
+                                decoration: linked(pins[i])?['done'] == true
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -394,12 +450,14 @@ extension Journal on Screen {
     ];
     return [
       choices(
-        ['Progress', 'Scrapbook'],
+        ['Progress', 'Scrapbook', 'Diary'],
         journalTab,
         (i) => updateView(() => journalTab = i),
       ),
       gap,
-      if (journalTab == 1)
+      if (journalTab == 2)
+        ...diary()
+      else if (journalTab == 1)
         panel([
           title('Achievements'),
           Text(

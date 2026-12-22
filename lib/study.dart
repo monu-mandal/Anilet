@@ -17,7 +17,7 @@ extension Study on Screen {
   List<Widget> focus() {
     final ready = r.mode == 'ready';
     final seconds = ready ? r.focus * 60 : r.left;
-    String pad(int n) => n.toString().padLeft(2, '0');
+
     return [
       stage(180),
       panel([
@@ -31,7 +31,7 @@ extension Study on Screen {
             17,
           ),
         ),
-        Center(child: title('${pad(seconds ~/ 60)}:${pad(seconds % 60)}', 54)),
+        Center(child: FittedBox(child: title(r.countdown, 54))),
         gap,
         if (ready) ...[
           ListTile(
@@ -75,7 +75,12 @@ extension Study on Screen {
               ],
             ),
           gap,
-          FilledButton(onPressed: r.start, child: const Text('Start together')),
+          FilledButton(
+            onPressed: () {
+              r.start();
+            },
+            child: const Text('Start together'),
+          ),
         ] else ...[
           LinearProgressIndicator(
             value: (1 - seconds / ((r.mode == 'focus' ? r.focus : r.rest) * 60))
@@ -245,44 +250,217 @@ extension Study on Screen {
     ];
   }
 
-  Future<void> addTask({String? subject, String kind = 'Task'}) async {
-    final name = await ask(kind);
-    if (name == null || !mounted) return;
-    final now = DateTime.now();
-    final day = await showDatePicker(
+  Future<void> addTask({
+    String? subject,
+    String kind = 'Task',
+    bool onBoard = false,
+    String initial = '',
+  }) async {
+    var name = initial;
+    String? tag = subject;
+    DateTime? deadline;
+    String? error;
+    final accepted = await showDialog<bool>(
       context: context,
-      firstDate: date(now),
-      lastDate: date(now, 3650),
-      initialDate: now,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          scrollable: true,
+          title: Text('New ${kind.toLowerCase()}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                initialValue: initial,
+                autofocus: true,
+                maxLength: 150,
+                decoration: const InputDecoration(labelText: 'Title'),
+                onChanged: (v) => name = v,
+              ),
+              if (subject == null)
+                DropdownButtonFormField<String>(
+                  value: tag ?? '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Course'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('General • no tag'),
+                    ),
+                    for (final n in subjects.keys)
+                      DropdownMenuItem(
+                        value: n,
+                        child: Text(n, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => update(() => tag = v == '' ? null : v),
+                ),
+              gap,
+              OutlinedButton.icon(
+                icon: const Icon(Icons.event_outlined),
+                label: Text(
+                  deadline == null
+                      ? 'Add deadline'
+                      : deadline.toString().substring(0, 16),
+                ),
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final selected = await showDatePicker(
+                    context: ctx,
+                    firstDate: date(now),
+                    lastDate: date(now, 3650),
+                    initialDate: deadline ?? now,
+                  );
+                  if (selected == null || !ctx.mounted) return;
+                  final time = await showTimePicker(
+                    context: ctx,
+                    initialTime: TimeOfDay.fromDateTime(
+                      deadline ?? now.add(const Duration(hours: 1)),
+                    ),
+                  );
+                  if (time != null && ctx.mounted)
+                    update(
+                      () => deadline = DateTime(
+                        selected.year,
+                        selected.month,
+                        selected.day,
+                        time.hour,
+                        time.minute,
+                      ),
+                    );
+                },
+              ),
+              if (deadline != null)
+                TextButton(
+                  onPressed: () => update(() => deadline = null),
+                  child: const Text('Remove deadline'),
+                ),
+              if (error != null)
+                Text(error!, style: const TextStyle(color: Colors.red)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (name.trim().isEmpty) {
+                  update(() => error = 'Enter a task title.');
+                  return;
+                }
+                if (deadline != null && !deadline!.isAfter(DateTime.now())) {
+                  update(() => error = 'Choose a future time.');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Add task'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
-    );
-    if (time == null) return;
-    final deadline = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      time.hour,
-      time.minute,
-    );
-    if (!deadline.isAfter(DateTime.now())) {
-      message('Choose a future deadline.');
-      return;
-    }
+    if (accepted != true || !mounted) return;
+    final id = DateTime.now().microsecondsSinceEpoch;
     r.tasks.add({
-      'title': name,
-      'course': subject,
+      'id': id,
+      'title': name.trim(),
+      'course': tag,
       'kind': kind,
       'done': false,
-      'due': deadline.millisecondsSinceEpoch,
+      'due': deadline?.millisecondsSinceEpoch,
     });
-    r.tasks.sort((a, b) => a['due'].compareTo(b['due']));
+    r.tasks.sort(
+      (a, b) => (a['due'] ?? 8640000000000000).compareTo(
+        b['due'] ?? 8640000000000000,
+      ),
+    );
+    if (onBoard) placePin(name.trim(), id);
     r.save();
   }
 
+  Widget taskRow(dynamic t, {bool removable = false, VoidCallback? refresh}) {
+    final bool done = t['done'];
+    return CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      value: done,
+      onChanged: (v) {
+        t['done'] = v;
+        r.save();
+        refresh?.call();
+      },
+      title: Text(
+        t['title'],
+        style: TextStyle(
+          decoration: done ? TextDecoration.lineThrough : TextDecoration.none,
+          color: done ? Colors.grey : ink,
+        ),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (t['course'] != null)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: pastels[subjects[t['course']]?['color'] ?? 0],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                t['kind'] == 'Task'
+                    ? t['course']
+                    : '${t['course']} • ${t['kind']}',
+                style: const TextStyle(fontSize: 12, color: ink),
+              ),
+            ),
+          if (t['due'] != null)
+            Text(
+              DateTime.fromMillisecondsSinceEpoch(
+                t['due'],
+              ).toString().substring(0, 16),
+              style: TextStyle(
+                color: !done && t['due'] < r.now ? Colors.red : null,
+              ),
+            ),
+        ],
+      ),
+      secondary: removable
+          ? IconButton(
+              tooltip: 'Delete task',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () {
+                r.tasks.remove(t);
+                if (t['id'] != null) {
+                  for (int i = 0; i < 3; i++) {
+                    r.boardPins(i).removeWhere((p) => p['task'] == t['id']);
+                  }
+                }
+                r.save();
+              },
+            )
+          : null,
+    );
+  }
+
+  List<Widget> taskGroups(Iterable items, {bool removable = false}) => [
+    for (final finished in [false, true]) ...[
+      gap,
+      caption(finished ? 'Finished tasks' : 'To-do'),
+      if (!items.any((t) => t['done'] == finished))
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            finished ? 'No finished tasks yet.' : 'Nothing left to do.',
+          ),
+        ),
+      for (final t in items.where((t) => t['done'] == finished))
+        taskRow(t, removable: removable),
+    ],
+  ];
   Widget alerts() => SwitchListTile(
     value: r.data['alerts'] == true,
     title: const Text('Local reminders'),
@@ -296,40 +474,10 @@ extension Study on Screen {
     FilledButton.icon(
       onPressed: addTask,
       icon: const Icon(Icons.add_task),
-      label: const Text('Add deadline'),
+      label: const Text('Add a to-do'),
     ),
     alerts(),
-    for (final task in r.tasks)
-      panel([
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: task['done'],
-          title: Text(task['title']),
-          isThreeLine: task['course'] != null,
-          subtitle: Text(
-            (task['course'] == null
-                    ? ''
-                    : '${task['course']} • ${task['kind']}\n') +
-                DateTime.fromMillisecondsSinceEpoch(
-                  task['due'],
-                ).toString().substring(0, 16),
-            style: TextStyle(
-              color: !task['done'] && task['due'] < r.now ? Colors.red : null,
-            ),
-          ),
-          onChanged: (v) {
-            task['done'] = v;
-            r.save();
-          },
-          secondary: IconButton(
-            onPressed: () {
-              r.tasks.remove(task);
-              r.save();
-            },
-            icon: const Icon(Icons.delete_outline),
-          ),
-        ),
-      ]),
+    panel(taskGroups(r.tasks, removable: true)),
   ];
   // A session belongs to the local calendar date on which focus finished.
   List<Widget> stats() {

@@ -1,8 +1,8 @@
 package dev.lilac.animelet;
 
 import android.content.*;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
+import java.io.*;
+import android.graphics.*;
 import android.os.Build;
 import android.speech.tts.TextToSpeech;
 import java.util.concurrent.*;
@@ -16,27 +16,80 @@ public class MainActivity extends FlutterActivity {
     private MethodChannel.Result pending;
     private TextToSpeech voice;
     private boolean ready;
-    static String read(Context context, String value) {
-        try(SQLiteDatabase db=context.openOrCreateDatabase("room.db",0,null)) {
-            db.execSQL("CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, body TEXT)");
-            if(value!=null) db.execSQL("INSERT OR REPLACE INTO state VALUES(1,?)",new Object[]{value});
-            try(Cursor c=db.rawQuery("SELECT body FROM state WHERE id=1",null)){
-                return c.moveToFirst()?c.getString(0):null;
-            }
-        }
+    private volatile String active;
+    private MethodChannel.Result imageResult;
+    private void schedule(String state){
+        try {Reminder.sync(getApplicationContext(),state);}
+        catch(Exception e){ android.util.Log.w("Animelet","Reminder unavailable",e); }
+    }
+    // Android grants access only to the selected picture. Store a bounded
+    // copy in app-private storage so the journal survives gallery changes.
+    @Override protected void onActivityResult(int code,int status,Intent data){
+        super.onActivityResult(code,status,data);
+        if(code!=52||imageResult==null)return;
+        MethodChannel.Result result=imageResult;
+        imageResult=null;
+        if(status!=RESULT_OK||data==null||data.getData()==null){result.success(null);return;}
+        worker.execute(()->{
+            try {
+                BitmapFactory.Options opts=new BitmapFactory.Options();
+                opts.inJustDecodeBounds=true;
+                try(InputStream in=getContentResolver().openInputStream(data.getData())){
+                    BitmapFactory.decodeStream(in,null,opts);
+                }
+                opts.inJustDecodeBounds=false;
+                opts.inSampleSize=1;
+                while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1600)opts.inSampleSize*=2;
+                Bitmap picture;
+                try(InputStream in=getContentResolver().openInputStream(data.getData())){
+                    picture=BitmapFactory.decodeStream(in,null,opts);
+                }
+                if(picture==null)throw new IOException();
+                File image=File.createTempFile("journal_",".jpg",getFilesDir());
+                try(OutputStream out=new FileOutputStream(image)){
+                    if(!picture.compress(Bitmap.CompressFormat.JPEG,89,out))throw new IOException();
+                }finally{picture.recycle();}
+                runOnUiThread(()->result.success(image.getAbsolutePath()));
+            }catch(Exception e){runOnUiThread(()->result.error("photo","Cannot read image",null));}
+        });
     }
     @Override public void configureFlutterEngine(FlutterEngine engine){
         super.configureFlutterEngine(engine);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),"animelet/local")
           .setMethodCallHandler((call,result)->{
             switch(call.method){
-                case "load": case "save":
+                case "photo":
+                    if(active==null||imageResult!=null){result.success(null);return;}
+                    imageResult=result;
+                    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),52);}
+                    catch(ActivityNotFoundException e){imageResult=null;result.error("photo","No picker",null);}
+                    break;
+                case "account": case "save": case "logout":
                     worker.execute(()->{
-                        try {
-                            String state=read(getApplicationContext(),(String)call.arguments);
-                            if(call.arguments!=null) Reminder.sync(getApplicationContext(),state);
-                            runOnUiThread(()->result.success(call.arguments==null?state:null));
-                        } catch(Exception e){runOnUiThread(()->result.error("storage",e.toString(),null));}
+                        try{
+                            SharedPreferences prefs=getSharedPreferences("reminders",0);
+                            String value=null;
+                            if(call.method.equals("account")){
+                                String name=call.argument("name");
+                                value=Profiles.login(this,name,call.argument("password"),Boolean.TRUE.equals(call.argument("register")));
+                                active=name;
+                                prefs.edit().putString("owner",name).apply();
+                                schedule(value);
+                            }else if(call.method.equals("logout")){
+                                active=null;
+                                prefs.edit().remove("owner").apply();
+                                schedule("{}");
+                            }else{
+                                if(active==null||!active.equals(call.argument("name")))throw new Profiles.AuthError("denied");
+                                String body=call.argument("body");
+                                Profiles.save(this,active,body);
+                                schedule(body);
+                            }
+                            final String response=value;
+                            runOnUiThread(()->result.success(response));
+                        }catch(Profiles.AuthError e){runOnUiThread(()->result.error(e.getMessage(),"Account unavailable",null));}
+                        catch(Exception e){runOnUiThread(()->result.error("storage","Storage unavailable",null));}
                     });break;
                 case "alerts":
                     if(Boolean.TRUE.equals(call.arguments) && Build.VERSION.SDK_INT>=33 &&

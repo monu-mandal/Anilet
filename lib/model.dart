@@ -47,6 +47,12 @@ const goods = [
   ('Peach wallpaper', 15, 1),
   ('Garden window', 30, 1),
   ('Dusk lanterns', 50, 2),
+  ('Sakura park', 30, 1),
+  ('Ocean sunset', 45, 2),
+  ('Starry ridge', 65, 3),
+  ('Twin buns', 20, 1),
+  ('Long bob', 30, 1),
+  ('High ponytail', 45, 2),
 ];
 String day(DateTime t) => t.toIso8601String().substring(0, 10);
 DateTime date(DateTime t, [int offset = 0]) =>
@@ -76,10 +82,20 @@ class Room extends ChangeNotifier {
   static const bridge = MethodChannel('animelet/local');
   final RowData data;
   final bool native;
-  Room(this.data, {this.native = false});
-  static Future<Room> open() async {
-    final raw = await bridge.invokeMethod<String>('load');
-    final r = Room(raw == null ? {} : jsonDecode(raw), native: true);
+  final String? account;
+  final int Function()? clock;
+  Room(this.data, {this.native = false, this.account, this.clock});
+  static Future<Room> signIn(
+    String name,
+    String password,
+    bool register,
+  ) async {
+    final raw = await bridge.invokeMethod<String>('account', {
+      'name': name,
+      'password': password,
+      'register': register,
+    });
+    final r = Room(jsonDecode(raw!), native: true, account: name);
     r.refresh();
     return r;
   }
@@ -93,7 +109,7 @@ class Room extends ChangeNotifier {
     'bond': 0,
     'last': now,
   };
-  int get now => DateTime.now().millisecondsSinceEpoch;
+  int get now => clock?.call() ?? DateTime.now().millisecondsSinceEpoch;
   int get coins => data['coins'] ?? 25;
   int get level => 1 + (pet['bond'] as num) ~/ 30;
   List get tasks => data['tasks'] ??= [];
@@ -104,7 +120,35 @@ class Room extends ChangeNotifier {
   int get rest => data['rest'] ?? 5;
   String get subject => data['subject'] ?? 'General';
   String get mode => data['mode'] ?? 'ready';
-  int get left => max(0, ((data['end'] ?? now) - now) / 1000).ceil();
+  int get left => mode == 'ready'
+      ? focus * 60
+      : max(0, ((data['end'] as int) - now + 999) ~/ 1000);
+  String get countdown {
+    final s = left;
+    return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  // A saved high-water mark makes a first-clear reward idempotent.
+  int cleared(int game) => data['game$game'] ?? 0;
+  int win(int game, int level) {
+    if (level < 1 || level > 10 || level != cleared(game) + 1) return 0;
+    data['game$game'] = level;
+    final prize = level + 2;
+    reward(prize);
+    return prize;
+  }
+
+  bool awardPractice() {
+    final today = day(DateTime.now());
+    if (data['practiceDay'] == today) return false;
+    data['practiceDay'] = today;
+    reward(4);
+    return true;
+  }
+
+  List boardPins(int size) => data[size == 0 ? 'pins' : 'pins$size'] ??= [];
+  List get diary => data['diary'] ??= [];
+
   String action = '', line = '';
   int until = 0;
   String get pose => now < until
@@ -128,12 +172,15 @@ class Room extends ChangeNotifier {
   // writes on one worker. Animations and one-second ticks never write to disk.
   void save() {
     if (native) {
-      bridge.invokeMethod<void>('save', jsonEncode(data)).catchError((
-        Object e,
-      ) {
-        failed = true;
-        notifyListeners();
-      });
+      bridge
+          .invokeMethod<void>('save', {
+            'name': account,
+            'body': jsonEncode(data),
+          })
+          .catchError((Object e) {
+            failed = true;
+            notifyListeners();
+          });
     }
     notifyListeners();
   }
@@ -259,7 +306,7 @@ class Room extends ChangeNotifier {
       data['coins'] = coins - item.$2;
       owned.add(i);
     }
-    final key = i < 3 ? 'outfit' : 'room';
+    final key = ['outfit', 'room', 'environment', 'hair'][i ~/ 3];
     pet[key] = pet[key] == i ? null : i;
     save();
   }

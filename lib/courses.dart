@@ -308,25 +308,9 @@ extension Courses on Screen {
               ),
             ],
           ),
-          if (!r.tasks.any((t) => t['course'] == name && t['kind'] == kind))
-            const Text('Nothing scheduled.'),
-          for (final t in r.tasks.where(
-            (t) => t['course'] == name && t['kind'] == kind,
-          ))
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t['title']),
-              subtitle: Text(
-                DateTime.fromMillisecondsSinceEpoch(
-                  t['due'],
-                ).toString().substring(0, 16),
-              ),
-              value: t['done'],
-              onChanged: (v) {
-                t['done'] = v;
-                r.save();
-              },
-            ),
+          ...taskGroups(
+            r.tasks.where((t) => t['course'] == name && t['kind'] == kind),
+          ),
         ]),
     ];
   }
@@ -381,8 +365,11 @@ extension Courses on Screen {
                     }
                     if (step == rows.length - 1) {
                       Navigator.pop(ctx);
-                      r.reward(4);
-                      message('Round complete! +4 coins');
+                      message(
+                        r.awardPractice()
+                            ? 'Round complete! +4 coins'
+                            : 'Practice complete • Daily reward already claimed',
+                      );
                       return;
                     }
                     update(() {

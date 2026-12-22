@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'model.dart';
 import 'package:flutter/services.dart';
 import 'sprite.dart';
 part 'study.dart';
+part 'accounts.dart';
+part 'diary.dart';
+part 'play.dart';
 part 'journal.dart';
 part 'courses.dart';
 part 'companion.dart';
@@ -14,23 +18,11 @@ Future<void> main() async {
   spriteAssets = (await AssetManifest.loadFromAssetBundle(
     rootBundle,
   )).listAssets().toSet();
-  try {
-    runApp(Animelet(await Room.open()));
-  } catch (e) {
-    runApp(
-      const MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Text('Could not open your save. Restart Animelet.'),
-          ),
-        ),
-      ),
-    );
-  }
+  runApp(const Animelet(null));
 }
 
 class Animelet extends StatelessWidget {
-  final Room room;
+  final Room? room;
   const Animelet(this.room, {super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -55,7 +47,7 @@ class Animelet extends StatelessWidget {
         border: OutlineInputBorder(),
       ),
     ),
-    home: Shell(room),
+    home: room == null ? const Login() : Shell(room!),
   );
 }
 
@@ -107,9 +99,11 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
   Room get r => widget.room;
   void updateView(VoidCallback change) => setState(change);
   late final Timer timer;
+  int lastTick = 0;
   int tab = 0, studyTab = 0;
   int? deck;
   String? course;
+  int boardSize = 0, shopTab = 0;
   int journalTab = 0, weeksAgo = 0;
   void navigate(int page, [int sub = 0]) {
     setState(() {
@@ -128,7 +122,12 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // The model only advances on a tick or resume. The character has its own
     // animation controller, so frames never trigger game logic.
-    timer = Timer.periodic(const Duration(seconds: 1), (_) => r.refresh());
+    timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (r.mode != 'ready' || r.now - lastTick >= 1000) {
+        lastTick = r.now;
+        r.refresh();
+      }
+    });
   }
 
   @override
@@ -192,6 +191,8 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
             r.pose,
             outfit: r.pet['outfit'],
             room: r.pet['room'],
+            environment: r.pet['environment'],
+            hair: r.pet['hair'],
           ),
         ),
       ),
@@ -217,6 +218,43 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
         },
         child: Scaffold(
           drawer: selected ? menu() : null,
+          // A pinned clock remains visible even if Start was below the fold.
+          appBar: selected && r.mode != 'ready'
+              ? AppBar(
+                  automaticallyImplyLeading: false,
+                  backgroundColor: r.mode == 'focus' ? pastels[0] : pastels[1],
+                  title: InkWell(
+                    onTap: () => navigate(1),
+                    child: Row(
+                      children: [
+                        Icon(
+                          r.mode == 'focus'
+                              ? Icons.timer_outlined
+                              : Icons.bedtime_outlined,
+                          color: ink,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            r.mode == 'focus' ? r.subject : 'Break',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 16, color: ink),
+                          ),
+                        ),
+                        Text(
+                          r.countdown,
+                          key: const Key('liveClock'),
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : null,
           bottomNavigationBar: !selected
               ? null
               : NavigationBar(
