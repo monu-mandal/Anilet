@@ -7,6 +7,9 @@ import 'cloud.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 import 'sprite.dart';
+import 'package:url_launcher/url_launcher.dart' as urls;
+part 'profile.dart';
+part 'paper.dart';
 part 'study.dart';
 part 'accounts.dart';
 part 'diary.dart';
@@ -114,6 +117,7 @@ class Screen extends State<Shell> with WidgetsBindingObserver {
   int? deck;
   String? course;
   int boardSize = 0, shopTab = 0;
+  int diaryPage = -1;
   int journalTab = 0, weeksAgo = 0;
   void navigate(int page, [int sub = 0]) {
     setState(() {

@@ -1,27 +1,82 @@
 part of 'main.dart';
 
 extension Diary on Screen {
-  List<Widget> diary() => [
-    FilledButton.icon(
-      onPressed: () => writeEntry(),
-      icon: const Icon(Icons.edit_note),
-      label: const Text('Write about my day'),
-    ),
-    gap,
-    if (r.diary.isEmpty)
-      panel([
-        title('My journal'),
-        gap,
-        const Text('Save a moment, attach photos and decorate the page.'),
-      ], color: pastels[4]),
-    for (final e in r.diary)
-      panel([
+  List<Widget> diary() {
+    final pages = r.diary;
+    final i = diaryPage >= pages.length ? -1 : diaryPage;
+    final dynamic entry = i < 0 ? null : pages[i];
+    void turn(int page) => updateView(() => diaryPage = page);
+    final heading = (entry?['heading'] ?? '').toString();
+    final paper = entry?['paper'] as int? ?? 0;
+    return [
+      if (i < 0)
+        InkWell(
+          onTap: () => pages.isEmpty ? writeEntry() : turn(0),
+          child: stationery(
+            5,
+            AspectRatio(
+              aspectRatio: .79,
+              child: Center(
+                child: Transform.rotate(
+                  angle: -.04,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xfffffaf0),
+                      border: Border.all(
+                        color: const Color(0xffcbbda6),
+                        width: 3,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(blurRadius: 5, color: Colors.black26),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'My journal',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontStyle: FontStyle.italic,
+                            fontSize: 30,
+                            color: ink,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${pages.length} ${pages.length == 1 ? 'memory' : 'memories'}',
+                        ),
+                        gap,
+                        scrapLabel(pages.isEmpty ? 'BEGIN' : 'OPEN BOOK'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            cover: true,
+          ),
+        )
+      else ...[
         Row(
           children: [
-            Expanded(child: caption(e['date'])),
+            IconButton(
+              tooltip: 'Book cover',
+              onPressed: () => turn(-1),
+              icon: const Icon(Icons.menu_book),
+            ),
+            Expanded(
+              child: Center(child: Text('Page ${i + 1} of ${pages.length}')),
+            ),
             IconButton(
               tooltip: 'Edit entry',
-              onPressed: () => writeEntry(e),
+              onPressed: () => writeEntry(entry),
               icon: const Icon(Icons.edit_outlined),
             ),
             IconButton(
@@ -43,32 +98,160 @@ extension Diary on Screen {
                     ],
                   ),
                 );
-                if (yes == true) {
-                  r.diary.remove(e);
+                if (yes == true && mounted) {
+                  pages.remove(entry);
+                  turn(min(i, pages.length - 1));
                   r.save();
-                  await discard(e['photos']);
+                  await discard(entry['photos'] ?? []);
                 }
               },
               icon: const Icon(Icons.delete_outline),
             ),
           ],
         ),
-        if (e['stickers'].isNotEmpty)
-          Text(e['stickers'], style: const TextStyle(fontSize: 24)),
-        gap,
-        SelectableText(
-          e['text'],
-          style: const TextStyle(height: 1.6, fontSize: 16, color: ink),
-        ),
-        for (final photo in e['photos']) ...[
-          gap,
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: picture(photo, 210),
+        GestureDetector(
+          onHorizontalDragEnd: (end) {
+            final speed = end.primaryVelocity ?? 0;
+            if (speed > 100) turn(i - 1);
+            if (speed < -100 && i + 1 < pages.length) turn(i + 1);
+          },
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 230),
+            child: KeyedSubtree(
+              key: ValueKey(i),
+              child: stationery(
+                paper,
+                Container(
+                  constraints: const BoxConstraints(minHeight: 398),
+                  padding: const EdgeInsets.fromLTRB(33, 28, 25, 55),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: scrapLabel(entry['date'] ?? ''),
+                      ),
+                      gap,
+                      Text(
+                        heading.isEmpty ? 'About my day' : heading,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: 29,
+                          fontStyle: FontStyle.italic,
+                          color: ink,
+                        ),
+                      ),
+                      gap,
+                      for (final path in entry['photos'] ?? []) ...[
+                        Stack(
+                          alignment: Alignment.topCenter,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 9),
+                              padding: const EdgeInsets.fromLTRB(7, 7, 7, 20),
+                              decoration: const BoxDecoration(
+                                color: Color(0xfffffdf5),
+                                boxShadow: [
+                                  BoxShadow(
+                                    blurRadius: 5,
+                                    color: Colors.black26,
+                                    offset: Offset(2, 3),
+                                  ),
+                                ],
+                              ),
+                              child: picture(path, 208),
+                            ),
+                            Transform.rotate(
+                              angle: -.12,
+                              child: Container(
+                                height: 19,
+                                width: 95,
+                                color: const Color(0xbb8aa5c1),
+                                child: const Center(
+                                  child: Text(
+                                    '✧   ✧   ✧',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        gap,
+                      ],
+                      SelectableText(
+                        entry['text'] ?? '',
+                        style: const TextStyle(
+                          fontFamily: 'serif',
+                          height: 1.65,
+                          fontSize: 18,
+                          color: ink,
+                        ),
+                      ),
+                      gap,
+                      Text(
+                        entry['stickers'] ?? '',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                      const Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '♥  ♥  ♥',
+                          style: TextStyle(color: Color(0xff577897)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
-      ], color: [Colors.white, pastels[4], pastels[0], pastels[2]][e['paper']]),
-  ];
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: () => turn(i - 1),
+              child: Text(i == 0 ? '‹  Cover' : '‹  Newer'),
+            ),
+            TextButton(
+              onPressed: i + 1 < pages.length ? () => turn(i + 1) : null,
+              child: const Text('Older  ›'),
+            ),
+          ],
+        ),
+      ],
+      FilledButton.icon(
+        onPressed: () => writeEntry(),
+        icon: const Icon(Icons.edit_note),
+        label: const Text('Write about my day'),
+      ),
+      if (i < 0 && pages.isNotEmpty) ...[
+        gap,
+        title('Contents'),
+        for (int n = 0; n < pages.length; n++)
+          ListTile(
+            onTap: () => turn(n),
+            leading: Text('${n + 1}'),
+            title: Text(
+              (pages[n]['heading'] ?? '') == ''
+                  ? 'About my day'
+                  : pages[n]['heading'],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(pages[n]['date'] ?? ''),
+            trailing: const Icon(Icons.chevron_right),
+          ),
+      ],
+    ];
+  }
+
   Widget picture(String path, double height) => Image.file(
     File(path),
     height: height,
@@ -88,8 +271,9 @@ extension Diary on Screen {
   }
 
   Future<void> writeEntry([dynamic entry]) async {
+    String heading = entry?['heading'] ?? '';
     String body = entry?['text'] ?? '', stickers = entry?['stickers'] ?? '';
-    int paper = entry?['paper'] ?? 0;
+    int paper = entry?['paper'] ?? 4;
     final photos = List<String>.from(entry?['photos'] ?? []);
     final previous = photos.toSet(), added = <String>{};
     bool picking = false;
@@ -101,12 +285,7 @@ extension Diary on Screen {
         builder: (ctx, update) => AlertDialog(
           scrollable: true,
           insetPadding: const EdgeInsets.all(14),
-          backgroundColor: [
-            Colors.white,
-            pastels[4],
-            pastels[0],
-            pastels[2],
-          ][paper],
+          backgroundColor: Color(Stationery.shades[paper]),
           title: const Text('About my day'),
           content: SizedBox(
             width: 420,
@@ -115,6 +294,14 @@ extension Diary on Screen {
               children: [
                 caption(entry?['date'] ?? day(DateTime.now())),
                 gap,
+                TextFormField(
+                  initialValue: heading,
+                  maxLength: 60,
+                  decoration: const InputDecoration(
+                    hintText: 'Give this page a title',
+                  ),
+                  onChanged: (v) => heading = v,
+                ),
                 TextFormField(
                   initialValue: body,
                   minLines: 5,
@@ -128,7 +315,18 @@ extension Diary on Screen {
                 Text(stickers, style: const TextStyle(fontSize: 22)),
                 Wrap(
                   children: [
-                    for (final icon in ['❤️', '💕', '💞', '⭐', '✨', '🌸'])
+                    for (final icon in [
+                      '❤️',
+                      '💕',
+                      '💞',
+                      '⭐',
+                      '✨',
+                      '🌸',
+                      '🦋',
+                      '🌿',
+                      '💙',
+                      '🌙',
+                    ])
                       IconButton(
                         onPressed: () => update(() {
                           if (stickers.length < 50) stickers += icon;
@@ -143,7 +341,7 @@ extension Diary on Screen {
                   ],
                 ),
                 choices(
-                  ['Ivory', 'Blush', 'Lilac', 'Honey'],
+                  ['Ivory', 'Blush', 'Lilac', 'Honey', 'Sky', 'Sage'],
                   paper,
                   (i) => update(() => paper = i),
                 ),
@@ -225,6 +423,7 @@ extension Diary on Screen {
       return;
     }
     final value = {
+      'heading': heading.trim(),
       'date': entry?['date'] ?? day(DateTime.now()),
       'text': body.trim(),
       'stickers': stickers,
@@ -232,6 +431,7 @@ extension Diary on Screen {
       'photos': photos,
     };
     if (entry == null) {
+      diaryPage = 0;
       r.diary.insert(0, value);
     } else {
       r.diary[r.diary.indexOf(entry)] = value;

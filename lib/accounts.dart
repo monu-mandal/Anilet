@@ -11,7 +11,7 @@ class Login extends StatefulWidget {
 }
 
 class _LoginState extends State<Login> {
-  bool importOld = false;
+  bool importOld = false, addedPassword = false;
   final oldName = TextEditingController(),
       oldPassword = TextEditingController();
   final user = TextEditingController(),
@@ -99,7 +99,10 @@ class _LoginState extends State<Login> {
         user.clear();
         password.clear();
         confirm.clear();
-        setState(() => choosing = save);
+        setState(() {
+          choosing = save;
+          addedPassword = false;
+        });
       } else {
         await save.attach(name);
         enter(save.room, save);
@@ -215,10 +218,15 @@ class _LoginState extends State<Login> {
     }
   });
   Future<void> google() => perform(() async {
-    final launched = await backend.auth.signInWithOAuth(
-      OAuthProvider.google,
+    // Keep the PKCE verifier in Supabase. A Custom Tab shares browser cookies
+    // without sending the user to a separate Chrome window on supported phones.
+    final request = await backend.auth.getOAuthSignInUrl(
+      provider: OAuthProvider.google,
       redirectTo: callbackUrl,
-      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
+    final launched = await urls.launchUrl(
+      Uri.parse(request.url),
+      mode: urls.LaunchMode.inAppBrowserView,
     );
     if (!launched) error = 'Could not open Google sign-in.';
   });
@@ -256,6 +264,30 @@ class _LoginState extends State<Login> {
                           labelText: 'Username',
                         ),
                       ),
+                      if (googleLinked(backend.auth.currentUser)) ...[
+                        gap,
+                        if (addedPassword)
+                          const Text(
+                            'Password saved. Next time you can use your email.',
+                          )
+                        else
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.password),
+                            label: const Text(
+                              'Add Animelet password (optional)',
+                            ),
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    final saved = await passwordDialog(
+                                      context,
+                                      choosing!.uid,
+                                    );
+                                    if (mounted && saved)
+                                      setState(() => addedPassword = true);
+                                  },
+                          ),
+                      ],
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         value: importOld,
@@ -317,6 +349,12 @@ class _LoginState extends State<Login> {
                       ],
                       TextField(
                         controller: user,
+                        autofillHints: local
+                            ? null
+                            : const [
+                                AutofillHints.username,
+                                AutofillHints.email,
+                              ],
                         enabled: !busy,
                         autocorrect: false,
                         keyboardType: local
@@ -332,6 +370,11 @@ class _LoginState extends State<Login> {
                       gap,
                       TextField(
                         controller: password,
+                        autofillHints: [
+                          create
+                              ? AutofillHints.newPassword
+                              : AutofillHints.password,
+                        ],
                         enabled: !busy,
                         obscureText: !visible,
                         autocorrect: false,

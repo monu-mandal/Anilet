@@ -150,7 +150,7 @@ extension Companion on Screen {
     );
   }
 
-  void profile() {
+  void companionDetails() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
